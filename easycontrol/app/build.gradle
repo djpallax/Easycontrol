@@ -72,7 +72,6 @@ androidComponents {
 }
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.1'
-    implementation 'com.kotlinx:appUpdate:0.0.5'
 }
 
 // 服务端 APK 由 :server:copyRelease 拷入 res/raw/easycontrol_server.jar。

@@ -1,7 +1,6 @@
 package top.saymzx.easycontrol.app;
 
 import android.app.Dialog;
-import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.Pair;
@@ -29,7 +28,6 @@ import top.saymzx.easycontrol.app.databinding.ItemTextBinding;
 import top.saymzx.easycontrol.app.entity.AppData;
 import top.saymzx.easycontrol.app.entity.Device;
 import top.saymzx.easycontrol.app.entity.MyInterface;
-import top.saymzx.easycontrol.app.helper.MyBroadcastReceiver;
 import top.saymzx.easycontrol.app.helper.PublicTools;
 import top.saymzx.easycontrol.app.helper.ViewTools;
 
@@ -253,10 +251,7 @@ public class DeviceDetailActivity extends AppCompatActivity {
             // 更新数据库
             if (isNew) AppData.dbHelper.insert(device);
             else AppData.dbHelper.update(device);
-            Intent intent = new Intent();
-            intent.setAction(MyBroadcastReceiver.ACTION_UPDATE_DEVICE_LIST);
-            intent.setPackage(getPackageName());
-            sendBroadcast(intent);
+            if (AppData.mainActivity != null) AppData.mainActivity.deviceListAdapter.update();
             finish();
         });
     }

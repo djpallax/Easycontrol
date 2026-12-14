@@ -8,9 +8,9 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbManager;
-import android.os.Binder;
 import android.os.Build;
-import android.os.Process;
+
+import androidx.core.content.ContextCompat;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -25,10 +25,16 @@ import top.saymzx.easycontrol.app.entity.Device;
 
 public class MyBroadcastReceiver extends BroadcastReceiver {
 
-    public static final String ACTION_UPDATE_USB = "top.saymzx.easycontrol.app.UPDATE_USB";
     private static final String ACTION_USB_PERMISSION = "top.saymzx.easycontrol.app.USB_PERMISSION";
-    public static final String ACTION_UPDATE_DEVICE_LIST = "top.saymzx.easycontrol.app.UPDATE_DEVICE_LIST";
-    public static final String ACTION_CONTROL = "top.saymzx.easycontrol.app.CONTROL";
+    private final BroadcastReceiver usbPermissionReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (ACTION_USB_PERMISSION.equals(intent.getAction())
+                    && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                onGetUsbPer(intent);
+            }
+        }
+    };
     private static final String ACTION_SCREEN_OFF = "android.intent.action.SCREEN_OFF";
 
     private DeviceListAdapter deviceListAdapter;
@@ -41,17 +47,14 @@ public class MyBroadcastReceiver extends BroadcastReceiver {
         IntentFilter filter = new IntentFilter();
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
-        filter.addAction(ACTION_USB_PERMISSION);
-        filter.addAction(ACTION_UPDATE_USB);
-        filter.addAction(ACTION_UPDATE_DEVICE_LIST);
-        filter.addAction(ACTION_CONTROL);
         filter.addAction(ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
-            context.registerReceiver(this, filter, Context.RECEIVER_EXPORTED);
-        else context.registerReceiver(this, filter);
+        context.registerReceiver(this, filter);
+        ContextCompat.registerReceiver(context, usbPermissionReceiver,
+                new IntentFilter(ACTION_USB_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     public void unRegister(Context context) {
+        context.unregisterReceiver(usbPermissionReceiver);
         context.unregisterReceiver(this);
     }
 
@@ -60,13 +63,8 @@ public class MyBroadcastReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action))
             AppData.uiHandler.postDelayed(() -> onConnectUsb(context, intent), 1000);
-        else if (ACTION_USB_PERMISSION.equals(action)) onGetUsbPer(intent);
-        else if (ACTION_UPDATE_USB.equals(action)) updateUSB();
         else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) onCutUsb(intent);
         else if (ACTION_SCREEN_OFF.equals(action)) handleScreenOff();
-        else if (ACTION_UPDATE_DEVICE_LIST.equals(action)) {
-            if (deviceListAdapter != null) deviceListAdapter.update();
-        } else if (ACTION_CONTROL.equals(action)) handleControl(intent);
     }
 
 
@@ -76,19 +74,6 @@ public class MyBroadcastReceiver extends BroadcastReceiver {
 
     private void handleScreenOff() {
         for (Device device : AdbTools.devicesList) Client.sendAction(device.uuid, "close", null, 0);
-    }
-
-    private void handleControl(Intent intent) {
-        // 只接受本应用自身发送的控制广播，防止任意 App 触发 shell 命令/关闭会话
-        if (Binder.getCallingUid() != Process.myUid()) return;
-        String action = intent.getStringExtra("action");
-        String uuid = intent.getStringExtra("uuid");
-        if (action == null || uuid == null) return;
-        if (action.equals("runShell")) {
-            String cmd = intent.getStringExtra("cmd");
-            if (cmd == null) return;
-            Client.sendAction(uuid, action, ByteBuffer.wrap(cmd.getBytes()), 0);
-        } else Client.sendAction(uuid, action, null, 0);
     }
 
     // 请求USB设备权限
