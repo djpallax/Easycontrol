@@ -24,6 +24,7 @@ import top.saymzx.easycontrol.app.entity.Device;
 import top.saymzx.easycontrol.app.helper.DeviceListAdapter;
 import top.saymzx.easycontrol.app.helper.MyBroadcastReceiver;
 import top.saymzx.easycontrol.app.helper.ViewTools;
+import top.saymzx.easycontrol.app.nearby.NearbyPanel;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -31,6 +32,7 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding activityMainBinding;
     public DeviceListAdapter deviceListAdapter;
+    private NearbyPanel nearby;
     // 广播
     private final MyBroadcastReceiver myBroadcastReceiver = new MyBroadcastReceiver();
 
@@ -48,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(activityMainBinding.getRoot());
         // 设置设备列表适配器
         deviceListAdapter = new DeviceListAdapter(this);
+        nearby = new NearbyPanel(this, activityMainBinding.devicesList);
         activityMainBinding.devicesList.setAdapter(deviceListAdapter);
         myBroadcastReceiver.setDeviceListAdapter(deviceListAdapter);
         // 设置按钮监听
@@ -99,6 +102,18 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         }
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        nearby.start();
+    }
+
+    @Override
+    protected void onStop() {
+        nearby.stop();
+        super.onStop();
     }
 
     @Override
