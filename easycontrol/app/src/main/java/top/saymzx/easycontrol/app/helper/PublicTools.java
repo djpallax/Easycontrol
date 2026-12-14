@@ -1,8 +1,11 @@
 package top.saymzx.easycontrol.app.helper;
 
 import android.content.Context;
-import android.content.Intent;
-import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.Base64;
@@ -20,6 +23,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -27,8 +31,6 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import top.saymzx.easycontrol.app.R;
 import top.saymzx.easycontrol.app.adb.AdbBase64;
@@ -77,22 +79,20 @@ public class PublicTools {
     }
 
     // 获取网关地址
-    public static String getGateway() {
-        android.net.DhcpInfo dhcpInfo = AppData.wifiManager.getDhcpInfo();
-        int ip = dhcpInfo == null ? 0 : dhcpInfo.gateway;
-        // 没有wifi时，设置为1.1.1.1
-        if (ip == 0) ip = 16843009;
-        return decodeIntToIp(ip, 4);
+    private static String getGateway() throws IOException {
+        return decodeIntToIp(wifiGateway(), 4);
     }
 
-    // 获取子网地址
-    public static String getNetAddress() {
-        android.net.DhcpInfo dhcpInfo = AppData.wifiManager.getDhcpInfo();
-        int ip = dhcpInfo == null ? 0 : dhcpInfo.gateway;
-        // 没有wifi时，设置为1.1.1.1
-        if (ip == 0) ip = 16843009;
-        // 因为此标识符使用场景有限，为了节省资源，默认地址为24位掩码地址
-        return decodeIntToIp(ip, 3);
+    private static String getNetAddress() throws IOException {
+        return decodeIntToIp(wifiGateway(), 3);
+    }
+
+    private static int wifiGateway() throws IOException {
+        android.net.DhcpInfo dhcp = AppData.wifiManager.getDhcpInfo();
+        if (dhcp == null || dhcp.gateway == 0) {
+            throw new IOException(AppData.applicationContext.getString(R.string.toast_connect_network_error));
+        }
+        return dhcp.gateway;
     }
 
     // 解析地址
@@ -113,19 +113,6 @@ public class PublicTools {
             }
         }
         return builder.toString();
-    }
-
-    // 浏览器打开
-    public static void startUrl(Context context, String url) {
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW);
-            intent.addCategory(Intent.CATEGORY_BROWSABLE);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intent.setData(Uri.parse(url));
-            context.startActivity(intent);
-        } catch (Exception ignored) {
-            Toast.makeText(context, context.getString(R.string.toast_no_browser), Toast.LENGTH_SHORT).show();
-        }
     }
 
     // 日志
@@ -185,22 +172,29 @@ public class PublicTools {
     // 扫描局域网设备
     public static List<String> scanAddress() {
         List<String> scannedAddresses = Collections.synchronizedList(new ArrayList<>());
-        ExecutorService executor = Executors.newFixedThreadPool(256);
-        ArrayList<String> ipv4List = getLocalIp().first;
-        for (String ipv4 : ipv4List) {
-            Matcher matcher = Pattern.compile("(\\d+\\.\\d+\\.\\d+)").matcher(ipv4);
-            if (matcher.find()) {
-                String subnet = matcher.group(1);
-                for (int i = 1; i <= 255; i++) {
-                    String host = subnet + "." + i;
+        ExecutorService executor = Executors.newFixedThreadPool(32);
+        ConnectivityManager connectivity = AppData.applicationContext.getSystemService(ConnectivityManager.class);
+        for (Network network : connectivity.getAllNetworks()) {
+            NetworkCapabilities capabilities = connectivity.getNetworkCapabilities(network);
+            LinkProperties properties = connectivity.getLinkProperties(network);
+            if (capabilities == null || properties == null
+                    || !(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                    || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
+            for (LinkAddress link : properties.getLinkAddresses()) {
+                if (!(link.getAddress() instanceof Inet4Address) || link.getPrefixLength() >= 31) continue;
+                int ownAddress = ByteBuffer.wrap(link.getAddress().getAddress()).getInt();
+                int subnet = ownAddress & (-1 << (32 - Math.max(24, link.getPrefixLength())));
+                int hostCount = 1 << (32 - Math.max(24, link.getPrefixLength()));
+                for (int i = 1; i < hostCount - 1; i++) {
+                    int target = subnet + i;
                     executor.execute(() -> {
-                        try {
-                            Socket socket = new Socket();
-                            socket.connect(new InetSocketAddress(host, 5555), 800);
-                            socket.close();
-                            // 标注本机
-                            scannedAddresses.add(host + (host.equals(ipv4) ? " (" + AppData.applicationContext.getString(R.string.main_scan_device_local) + ")" : ""));
-                        } catch (Exception ignored) {
+                        try (Socket socket = network.getSocketFactory().createSocket()) {
+                            InetAddress address = InetAddress.getByAddress(ByteBuffer.allocate(4).putInt(target).array());
+                            socket.connect(new InetSocketAddress(address, 5555), 800);
+                            String label = target == ownAddress
+                                    ? " (" + AppData.applicationContext.getString(R.string.main_scan_device_local) + ")" : "";
+                            scannedAddresses.add(address.getHostAddress() + label);
+                        } catch (IOException ignored) {
                         }
                     });
                 }

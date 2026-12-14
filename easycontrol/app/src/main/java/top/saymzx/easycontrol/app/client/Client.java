@@ -96,6 +96,10 @@ public class Client {
         return client.clientPlayer;
     }
 
+    public static void closeSessions() {
+        for (Client client : allClient.values()) client.close(null);
+    }
+
     public static void sendAction(String uuid, String action, ByteBuffer byteBuffer, int delay) {
         if (action == null || uuid == null) return;
         if (action.equals("start")) {

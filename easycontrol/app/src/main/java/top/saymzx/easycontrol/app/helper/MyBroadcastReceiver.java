@@ -73,7 +73,7 @@ public class MyBroadcastReceiver extends BroadcastReceiver {
     }
 
     private void handleScreenOff() {
-        for (Device device : AdbTools.devicesList) Client.sendAction(device.uuid, "close", null, 0);
+        Client.closeSessions();
     }
 
     // 请求USB设备权限
