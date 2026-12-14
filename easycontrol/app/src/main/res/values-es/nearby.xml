@@ -26,4 +26,9 @@
     <string name="hotspot_failed">No se pudo crear la red. Revisá los permisos y el punto de acceso de Android.</string>
     <string name="nearby_manual">Ingresá la IPv4 privada de los ajustes de Wi-Fi del otro dispositivo y el puerto de Depuración inalámbrica. Evitá la IP de datos móviles y el puerto de vinculación.</string>
     <string name="nearby_invalid">Revisá la dirección IPv4 y el puerto.</string>
+    <string name="debug_on">Depuración inalámbrica en este equipo · Encendida</string>
+    <string name="debug_off">Depuración inalámbrica en este equipo · Apagada</string>
+    <string name="debug_settings">Abrir Opciones de desarrollador · Depuración inalámbrica</string>
+    <string name="peer_off">%1$s · Easycontrol · %2$s · Depuración apagada</string>
+    <string name="peer_enable">Activá Depuración inalámbrica en el otro equipo y esperá a que Android anuncie el puerto.</string>
 </resources>

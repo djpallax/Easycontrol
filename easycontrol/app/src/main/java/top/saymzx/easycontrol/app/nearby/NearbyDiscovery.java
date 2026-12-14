@@ -27,7 +27,10 @@ final class NearbyDiscovery {
     private static final String LOCAL_NAME = "Easycontrol-" + UUID.randomUUID().toString();
     private static final String[] TYPES = {LEGACY, CONNECT, PAIR, PRESENCE};
 
-    record Endpoint(String name, String type, InetAddress address, int port) {
+    record Endpoint(String name, String type, InetAddress address, int port, boolean debuggingOff) {
+        Endpoint(String name, String type, InetAddress address, int port) {
+            this(name, type, address, port, false);
+        }
         String host() { return address.getHostAddress(); }
         String displayAddress() {
             return (host().contains(":") ? "[" + host() + "]" : host()) + ":" + port;
@@ -161,7 +164,9 @@ final class NearbyDiscovery {
         byte[] model = service.getAttributes().get("model");
         String label = PRESENCE.equals(key.type()) && model != null
                 ? new String(model, java.nio.charset.StandardCharsets.UTF_8) : key.name();
-        Endpoint endpoint = new Endpoint(label, key.type(), address, service.getPort());
+        byte[] debugging = service.getAttributes().get("debug");
+        boolean off = PRESENCE.equals(key.type()) && debugging != null && debugging.length == 1 && debugging[0] == '0';
+        Endpoint endpoint = new Endpoint(label, key.type(), address, service.getPort(), off);
         if (!endpoint.equals(endpoints.put(key, endpoint))) publish();
     }
 
@@ -204,6 +209,17 @@ final class NearbyDiscovery {
         changed.accept(new ArrayList<>(endpoints.values()));
     }
 
+    private int debugState = -1;
+
+    void setDebugState(int state) {
+        if (debugState == state) return;
+        debugState = state;
+        if (running) {
+            stopAnnouncing();
+            announce();
+        }
+    }
+
     private void announce() {
         try {
             // DNS-SD presence beacon. There is no request handler on this UDP port.
@@ -213,6 +229,7 @@ final class NearbyDiscovery {
             service.setServiceName(LOCAL_NAME);
             service.setPort(presenceSocket.getLocalPort());
             service.setAttribute("model", android.os.Build.MODEL);
+            if (debugState >= 0) service.setAttribute("debug", String.valueOf(debugState));
             NsdManager.RegistrationListener listener = new NsdManager.RegistrationListener() {
                 @Override public void onRegistrationFailed(NsdServiceInfo service, int error) {
                     main.post(() -> {

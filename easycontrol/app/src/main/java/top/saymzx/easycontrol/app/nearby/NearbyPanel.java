@@ -34,6 +34,7 @@ public final class NearbyPanel {
     private final LinearLayout rows;
     private List<Endpoint> endpoints = Collections.emptyList();
     private LocalHotspot hotspot;
+    private final WirelessDebugging debugging;
     private boolean busy;
     private boolean active;
 
@@ -47,6 +48,11 @@ public final class NearbyPanel {
         title.setText(R.string.nearby_title);
         title.setTextAppearance(android.R.style.TextAppearance_Material_Title);
         title.setTextColor(activity.getColor(R.color.onBackground));
+        discovery = new NearbyDiscovery(activity, results -> {
+            endpoints = results;
+            render();
+        });
+        debugging = Build.VERSION.SDK_INT >= 30 ? new WirelessDebugging(activity, header, discovery) : null;
         header.addView(title);
         rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -58,15 +64,12 @@ public final class NearbyPanel {
             hotspot = new LocalHotspot(activity, button);
         }
         list.addHeaderView(header, null, false);
-        discovery = new NearbyDiscovery(activity, results -> {
-            endpoints = results;
-            render();
-        });
         render();
     }
 
     public void start() {
         active = true;
+        if (debugging != null) debugging.start();
         discovery.start();
         render();
     }
@@ -77,6 +80,7 @@ public final class NearbyPanel {
 
     public void stop() {
         active = false;
+        if (debugging != null) debugging.stop();
         discovery.stop();
     }
 
@@ -102,6 +106,7 @@ public final class NearbyPanel {
         for (Endpoint endpoint : endpoints) {
             switch (endpoint.type()) {
                 case NearbyDiscovery.CONNECT:
+                    if (isOff(endpoint)) break;
                     if (stored.keySet().stream().noneMatch(guid -> matchesGuid(endpoint, guid))) {
                         row(activity.getString(R.string.nearby_wireless, endpoint.displayAddress()),
                                 () -> toast(R.string.nearby_pair_hint));
@@ -115,7 +120,8 @@ public final class NearbyPanel {
                             () -> confirmLegacy(endpoint));
                     break;
                 case NearbyDiscovery.PRESENCE:
-                    row(activity.getString(R.string.nearby_peer, endpoint.name(), endpoint.host()),
+                    row(activity.getString(endpoint.debuggingOff() ? R.string.peer_off : R.string.nearby_peer,
+                                    endpoint.name(), endpoint.host()),
                             () -> selectPeer(endpoint));
                     break;
             }
@@ -176,7 +182,18 @@ public final class NearbyPanel {
         });
     }
 
+    private boolean isOff(Endpoint service) {
+        for (Endpoint peer : endpoints) {
+            if (peer.debuggingOff() && peer.address().equals(service.address())) return true;
+        }
+        return false;
+    }
+
     private void selectPeer(Endpoint peer) {
+        if (peer.debuggingOff()) {
+            toast(R.string.peer_enable);
+            return;
+        }
         for (Endpoint endpoint : endpoints) {
             if (!peer.address().equals(endpoint.address())) continue;
             if (NearbyDiscovery.PAIR.equals(endpoint.type())) {
@@ -192,7 +209,7 @@ public final class NearbyPanel {
                 }
             }
         }
-        toast(R.string.nearby_pair_hint);
+        toast(R.string.peer_enable);
     }
 
     private void confirmLegacy(Endpoint endpoint) {
@@ -218,7 +235,7 @@ public final class NearbyPanel {
 
     private Endpoint findConnect(String guid) {
         for (Endpoint endpoint : endpoints) {
-            if (NearbyDiscovery.CONNECT.equals(endpoint.type()) && matchesGuid(endpoint, guid)) return endpoint;
+            if (NearbyDiscovery.CONNECT.equals(endpoint.type()) && matchesGuid(endpoint, guid) && !isOff(endpoint)) return endpoint;
         }
         return null;
     }
@@ -292,8 +309,8 @@ public final class NearbyPanel {
         boolean firstConnection = savedPin.startsWith("pending:");
         List<Endpoint> candidates = new java.util.ArrayList<>();
         for (Endpoint candidate : endpoints) {
-            if (!NearbyDiscovery.CONNECT.equals(candidate.type()) || !matchesGuid(candidate, guid)) continue;
-            if (!firstConnection || savedPin.equals("pending:" + candidate.host())) candidates.add(candidate);
+            if (!NearbyDiscovery.CONNECT.equals(candidate.type()) || !matchesGuid(candidate, guid) || isOff(candidate)) continue;
+            if (!firstConnection || savedPin.equals("pending:" + candidate.host())) candidates.add(0, candidate);
         }
         if (candidates.isEmpty()) {
             toast(R.string.nearby_peer_changed);

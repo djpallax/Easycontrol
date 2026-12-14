@@ -26,4 +26,9 @@
     <string name="hotspot_failed">Cannot create network. Check permissions and Android hotspot settings.</string>
     <string name="nearby_manual">Use the private IPv4 address from Wi-Fi settings on the other device and the Wireless debugging port. Avoid the mobile data address and the pairing port.</string>
     <string name="nearby_invalid">Check the IPv4 address and port.</string>
+    <string name="debug_on">Wireless debugging on this device · On</string>
+    <string name="debug_off">Wireless debugging on this device · Off</string>
+    <string name="debug_settings">Open Developer options · Wireless debugging</string>
+    <string name="peer_off">%1$s · Easycontrol · %2$s · Debugging off</string>
+    <string name="peer_enable">Enable Wireless debugging on the other device and wait for Android to announce its port.</string>
 </resources>
