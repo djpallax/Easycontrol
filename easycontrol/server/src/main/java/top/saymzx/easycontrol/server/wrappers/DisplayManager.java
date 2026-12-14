@@ -65,6 +65,14 @@ public final class DisplayManager {
         }
     }
 
+    // Source: scrcpy's DisplayManager wrapper (Apache-2.0).
+    public static VirtualDisplay mirrorDisplay(int displayId, int width, int height, Surface surface)
+            throws ReflectiveOperationException {
+        return (VirtualDisplay) android.hardware.display.DisplayManager.class
+                .getMethod("createVirtualDisplay", String.class, int.class, int.class, int.class, Surface.class)
+                .invoke(null, "easycontrol", width, height, displayId, surface);
+    }
+
     // 此处大量借鉴了 群友 @○_○ 所编写的易控车机版本相应功能
     public static VirtualDisplay createVirtualDisplay() throws Exception {
         DisplayInfo realDisplayinfo = getDisplayInfo(Display.DEFAULT_DISPLAY);

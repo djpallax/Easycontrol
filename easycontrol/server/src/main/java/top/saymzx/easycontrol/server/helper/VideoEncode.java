@@ -4,6 +4,7 @@
 package top.saymzx.easycontrol.server.helper;
 
 import android.graphics.Rect;
+import android.hardware.display.VirtualDisplay;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -20,6 +21,7 @@ import java.nio.ByteBuffer;
 import top.saymzx.easycontrol.server.Server;
 import top.saymzx.easycontrol.server.entity.Device;
 import top.saymzx.easycontrol.server.entity.Options;
+import top.saymzx.easycontrol.server.wrappers.DisplayManager;
 import top.saymzx.easycontrol.server.wrappers.SurfaceControl;
 
 public final class VideoEncode {
@@ -29,6 +31,7 @@ public final class VideoEncode {
     private static boolean useH265;
 
     private static IBinder display;
+    private static VirtualDisplay mirror;
 
     public static void init() throws InvocationTargetException, NoSuchMethodException, IllegalAccessException, IOException, ErrnoException {
         useH265 = Options.supportH265 && EncodecTools.isSupportH265();
@@ -39,8 +42,6 @@ public final class VideoEncode {
         byteBuffer.putInt(Device.videoSize.second);
         byteBuffer.flip();
         Server.writeVideo(byteBuffer);
-        // 创建显示器
-        display = SurfaceControl.createDisplay("easycontrol", Build.VERSION.SDK_INT < Build.VERSION_CODES.R || (Build.VERSION.SDK_INT == Build.VERSION_CODES.R && !"S".equals(Build.VERSION.CODENAME)));
         // 创建Codec
         createEncodecFormat();
         startEncode();
@@ -80,12 +81,31 @@ public final class VideoEncode {
         encedec.configure(encodecFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
         // 绑定Display和Surface
         surface = encedec.createInputSurface();
-        setDisplaySurface(display, surface);
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                mirror = DisplayManager.mirrorDisplay(Device.getDisplayId(), Device.videoSize.first,
+                        Device.videoSize.second, surface);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                android.util.Log.w("EasycontrolCapture", "DisplayManager mirroring unavailable", e);
+            }
+        }
+        if (mirror == null) {
+            if (display == null) {
+                boolean secure = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+                        || (Build.VERSION.SDK_INT == Build.VERSION_CODES.R && !"S".equals(Build.VERSION.CODENAME));
+                display = SurfaceControl.createDisplay("easycontrol", secure);
+            }
+            setDisplaySurface(display, surface);
+        }
         // 启动编码
         encedec.start();
     }
 
     public static void stopEncode() {
+        if (mirror != null) {
+            mirror.release();
+            mirror = null;
+        }
         encedec.stop();
         encedec.reset();
         surface.release();
@@ -135,7 +155,7 @@ public final class VideoEncode {
         try {
             stopEncode();
             encedec.release();
-            SurfaceControl.destroyDisplay(display);
+            if (display != null) SurfaceControl.destroyDisplay(display);
         } catch (Exception ignored) {
         }
     }

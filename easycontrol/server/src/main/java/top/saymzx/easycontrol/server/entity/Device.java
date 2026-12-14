@@ -46,6 +46,10 @@ public final class Device {
     public static Pair<Integer, Integer> videoSize;
     private static boolean needReset = false;
 
+    public static int getDisplayId() {
+        return displayId;
+    }
+
     public static void init() throws Exception {
         // 若启动单个应用则需创建虚拟Dispaly
         if (!Objects.equals(Options.startApp, "")) {

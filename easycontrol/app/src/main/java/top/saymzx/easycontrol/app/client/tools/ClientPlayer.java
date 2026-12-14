@@ -155,7 +155,9 @@ public class ClientPlayer {
                 }
                 videoDecode.decodeIn(data);
             }
-        } catch (Exception ignored) {
+        } catch (InterruptedException ignored) {
+        } catch (Exception error) {
+            if (!isClose) android.util.Log.w("EasycontrolVideo", "Video stream failed", error);
         } finally {
             if (videoDecode != null) videoDecode.release();
             if (surface != null) surface.release();
