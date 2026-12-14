@@ -14,6 +14,7 @@ public class TcpChannel implements AdbChannel {
     public TcpChannel(String host, int port) throws IOException {
         socket = new Socket();
         try {
+            socket.setTcpNoDelay(true);
             socket.connect(new java.net.InetSocketAddress(host, port), 5000);
             socket.setSoTimeout(8000);
             inputStream = socket.getInputStream();

@@ -26,7 +26,7 @@ public class VideoDecode {
         @Override
         public void onOutputBufferAvailable(@NonNull MediaCodec mediaCodec, int outIndex, @NonNull MediaCodec.BufferInfo bufferInfo) {
             try {
-                mediaCodec.releaseOutputBuffer(outIndex, bufferInfo.presentationTimeUs);
+                mediaCodec.releaseOutputBuffer(outIndex, true);
             } catch (IllegalStateException ignored) {
             }
         }
@@ -85,6 +85,10 @@ public class VideoDecode {
             decodec = MediaCodec.createDecoderByType(codecMime);
         }
         MediaFormat decodecFormat = MediaFormat.createVideoFormat(codecMime, videoSize.first, videoSize.second);
+        if (Build.VERSION.SDK_INT >= 30 && decodec.getCodecInfo().getCapabilitiesForType(codecMime)
+                .isFeatureSupported(android.media.MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) {
+            decodecFormat.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
+        }
         // 获取视频标识头
         csd0.position(8);
         decodecFormat.setByteBuffer("csd-0", csd0);

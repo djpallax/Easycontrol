@@ -27,6 +27,18 @@ public class Client {
     private ClientController clientController = null;
     private ClientPlayer clientPlayer = null;
     private Device device;
+    private android.net.wifi.WifiManager.WifiLock latencyLock;
+
+    private synchronized void requestLowLatency() {
+        if (isClosed || device.isLinkDevice() || android.os.Build.VERSION.SDK_INT < 29) return;
+        try {
+            latencyLock = AppData.wifiManager.createWifiLock(
+                    android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Easycontrol:stream");
+            latencyLock.acquire();
+        } catch (RuntimeException unavailable) {
+            latencyLock = null;
+        }
+    }
 
     public Client(Device device) {
         if (allClient.containsKey(device.uuid)) return;
@@ -45,6 +57,7 @@ public class Client {
                     clientStream.close();
                     return;
                 }
+                requestLowLatency();
                 // 控制器、播放器
                 clientController = new ClientController(device, clientStream, () -> clientPlayer = new ClientPlayer(device.uuid, clientStream));
                 // 临时设备
@@ -125,6 +138,10 @@ public class Client {
         // 更新数据库
         if (!isTempDevice) AppData.dbHelper.update(device);
         allClient.remove(device.uuid);
+        synchronized (this) {
+            if (latencyLock != null && latencyLock.isHeld()) latencyLock.release();
+            latencyLock = null;
+        }
         // 运行断开时操作：必须在关流前同步写出（post 到 controller 线程会在关流后执行而失效）
         if (!isTempDevice && clientStream != null) {
             try {

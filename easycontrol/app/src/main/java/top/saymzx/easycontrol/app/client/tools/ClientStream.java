@@ -129,6 +129,7 @@ public class ClientStream {
                 try {
                     if (!mainConn) {
                         mainSocket = new Socket();
+                        mainSocket.setTcpNoDelay(true);
                         mainSocket.connect(inetSocketAddress, timeoutDelay / 2);
                         mainConn = true;
                     }

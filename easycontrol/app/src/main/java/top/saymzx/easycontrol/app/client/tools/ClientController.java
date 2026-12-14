@@ -446,12 +446,7 @@ public class ClientController implements TextureView.SurfaceTextureListener {
         int x = (int) event.getX(i);
         int y = (int) event.getY(i);
         if (action == MotionEvent.ACTION_MOVE) {
-            // 减少发送小范围移动(小于4的圆内不做处理)
-            int flipY = pointerList[10 + p] - y;
-            if (flipY > -4 && flipY < 4) {
-                int flipX = pointerList[p] - x;
-                if (flipX > -4 && flipX < 4) return;
-            }
+            if (pointerList[p] == x && pointerList[10 + p] == y) return;
         }
         pointerList[p] = x;
         pointerList[10 + p] = y;
