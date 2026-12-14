@@ -153,6 +153,11 @@ final class NearbyDiscovery {
     private void updateEndpoint(Key key, NsdServiceInfo service, InetAddress address) {
         if (address == null || address.isAnyLocalAddress() || address.isMulticastAddress()
                 || service.getPort() <= 0) return;
+        try {
+            if (java.net.NetworkInterface.getByInetAddress(address) != null) return;
+        } catch (SocketException ignored) {
+            return;
+        }
         byte[] model = service.getAttributes().get("model");
         String label = PRESENCE.equals(key.type()) && model != null
                 ? new String(model, java.nio.charset.StandardCharsets.UTF_8) : key.name();

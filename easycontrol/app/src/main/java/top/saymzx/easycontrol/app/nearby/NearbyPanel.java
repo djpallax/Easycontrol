@@ -165,7 +165,10 @@ public final class NearbyPanel {
     }
 
     private static boolean matchesGuid(Endpoint endpoint, String guid) {
-        return endpoint.name().equals(guid) || endpoint.name().startsWith(guid + "-");
+        // DNS-SD disambiguates duplicate instance names while an older record expires.
+        return endpoint.name().equals(guid)
+                || (endpoint.name().startsWith(guid + " (")
+                && endpoint.name().substring(guid.length()).matches(" [(][0-9]+[)]"));
     }
 
     private Endpoint findConnect(String guid) {
@@ -241,36 +244,41 @@ public final class NearbyPanel {
     private void connect(Endpoint endpoint, String guid) {
         String savedPin = linked.getString(guid, null);
         if (savedPin == null || !endpoints.contains(endpoint)) return;
-        if (!savedPin.startsWith("pending:")) {
-            launch(endpoint, guid, savedPin);
+        boolean firstConnection = savedPin.startsWith("pending:");
+        List<Endpoint> candidates = new java.util.ArrayList<>();
+        for (Endpoint candidate : endpoints) {
+            if (!NearbyDiscovery.CONNECT.equals(candidate.type()) || !matchesGuid(candidate, guid)) continue;
+            if (!firstConnection || savedPin.equals("pending:" + candidate.host())) candidates.add(candidate);
+        }
+        if (candidates.isEmpty()) {
+            toast(R.string.nearby_peer_changed);
             return;
         }
-        if (!savedPin.equals("pending:" + endpoint.host())) {
-            toast(R.string.nearby_peer_changed);
+        if (!firstConnection && candidates.size() == 1) {
+            launch(candidates.get(0), guid, savedPin);
             return;
         }
         busy = true;
         new Thread(() -> {
-            String pin = null;
-            try {
-                Adb probe = Adb.connectSecure(endpoint.host(), endpoint.port(), null);
+            for (Endpoint candidate : candidates) {
                 try {
-                    pin = probe.getPeerPin();
-                } finally {
+                    Adb probe = Adb.connectSecure(candidate.host(), candidate.port(), firstConnection ? null : savedPin);
+                    String pin = probe.getPeerPin();
                     probe.close();
+                    activity.runOnUiThread(() -> {
+                        busy = false;
+                        if (!savedPin.equals(linked.getString(guid, null))) return;
+                        if (firstConnection) linked.edit().putString(guid, pin).apply();
+                        if (active) launch(candidate, guid, pin);
+                    });
+                    return;
+                } catch (Exception error) {
+                    android.util.Log.w("EasycontrolNearby", "Could not use advertised TLS endpoint", error);
                 }
-            } catch (Exception error) {
-                android.util.Log.w("EasycontrolNearby", "ADB TLS connection failed", error);
             }
-            String peerPin = pin;
             activity.runOnUiThread(() -> {
                 busy = false;
-                if (peerPin == null) {
-                    if (active) toast(R.string.nearby_connect_failed);
-                } else if (savedPin.equals(linked.getString(guid, null))) {
-                    linked.edit().putString(guid, peerPin).apply();
-                    if (active) launch(endpoint, guid, peerPin);
-                }
+                if (active) toast(R.string.nearby_connect_failed);
             });
         }, "adb-check-peer").start();
     }
