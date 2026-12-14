@@ -45,6 +45,7 @@ public final class NearbyPanel {
         TextView title = new TextView(activity);
         title.setText(R.string.nearby_title);
         title.setTextAppearance(android.R.style.TextAppearance_Material_Title);
+        title.setTextColor(activity.getColor(R.color.onBackground));
         header.addView(title);
         rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
@@ -110,6 +111,7 @@ public final class NearbyPanel {
         if (stored.isEmpty() && endpoints.isEmpty()) {
             TextView empty = new TextView(activity);
             empty.setText(R.string.nearby_empty);
+            empty.setTextColor(activity.getColor(R.color.onBackgroundSecond));
             rows.addView(empty);
         }
     }
@@ -117,6 +119,7 @@ public final class NearbyPanel {
     private Button row(String text, Runnable action) {
         Button button = new Button(activity, null, android.R.attr.borderlessButtonStyle);
         button.setText(text);
+        button.setTextColor(activity.getColor(R.color.onBackground));
         button.setAllCaps(false);
         button.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
         button.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
