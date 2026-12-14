@@ -34,14 +34,17 @@ public class ClientStream {
     private BufferStream mainBufferStream;
     private BufferStream videoBufferStream;
     private BufferStream shell;
+    private final String secureSocket;
     private Thread connectThread = null;
-    private static final String serverName = "/data/local/tmp/easycontrol_server_" + BuildConfig.VERSION_CODE + ".jar";
+    private static final String serverName = "/data/local/tmp/djpallax_easycontrol_server_" + BuildConfig.VERSION_CODE + ".jar";
     private static final boolean supportH265 = DecodecTools.isSupportH265();
     private static final boolean supportOpus = DecodecTools.isSupportOpus();
 
     private static final int timeoutDelay = 1000 * 15;
 
     public ClientStream(Device device, MyInterface.MyFunctionBoolean handle) {
+        secureSocket = device.isSecureWireless()
+                ? "easycontrol_" + java.util.UUID.randomUUID().toString().replace("-", "") : null;
         // 幂等保护：确保 handle 只被调用一次，避免超时后连接成功导致重复注册
         AtomicBoolean handleCalled = new AtomicBoolean(false);
         // 超时
@@ -79,6 +82,10 @@ public class ClientStream {
 
     // 连接失败提示：区分「网络不通」与「被设备拒绝(未开网络调试/未授权)」，便于用户定位原因
     private String getConnectErrorMessage(Exception e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.security.cert.CertificateException)
+                return AppData.applicationContext.getString(R.string.nearby_peer_changed);
+        }
         if (e instanceof UnknownHostException || e instanceof NoRouteToHostException || e instanceof SocketTimeoutException)
             return AppData.applicationContext.getString(R.string.toast_connect_network_error);
         if (e instanceof ConnectException || String.valueOf(e.getMessage()).contains("ADB连接失败"))
@@ -89,16 +96,16 @@ public class ClientStream {
     // 启动Server
     private void startServer(Device device) throws Exception {
         // 先清理可能残留的旧server进程，避免端口占用
-        adb.runAdbCmd("pkill -f easycontrol_server 2>/dev/null; sleep 0.2");
-        if (BuildConfig.ENABLE_DEBUG_FEATURE || !adb.runAdbCmd("ls /data/local/tmp/easycontrol_*").contains(serverName)) {
-            adb.runAdbCmd("rm /data/local/tmp/easycontrol_* ");
+        if (secureSocket == null) adb.runAdbCmd("pkill -f '[d]jpallax_easycontrol_server_' 2>/dev/null; sleep 0.2");
+        if (BuildConfig.ENABLE_DEBUG_FEATURE || !adb.runAdbCmd("ls /data/local/tmp/djpallax_easycontrol_server_*").contains(serverName)) {
             adb.pushFile(AppData.applicationContext.getResources().openRawResource(R.raw.easycontrol_server), serverName, null);
         }
         shell = adb.getShell();
         PublicTools.logToast("stream", "startServer isAudio=" + device.isAudio + " address=" + device.address + " serverPort=" + device.serverPort, false);
         shell.write(ByteBuffer.wrap(("app_process -Djava.class.path=" + serverName + " / top.saymzx.easycontrol.server.Server"
                 + " serverPort=" + device.serverPort
-                + " listenClip=" + (device.listenClip ? 1 : 0)
+                + (secureSocket == null ? "" : " socketName=" + secureSocket)
+                + " listenerClip=" + (device.listenClip ? 1 : 0)
                 + " isAudio=" + (device.isAudio ? 1 : 0)
                 + " maxSize=" + device.maxSize
                 + " maxFps=" + device.maxFps
@@ -106,7 +113,7 @@ public class ClientStream {
                 + " keepAwake=" + (device.keepWakeOnRunning ? 1 : 0)
                 + " supportH265=" + ((device.useH265 && supportH265) ? 1 : 0)
                 + " supportOpus=" + (supportOpus ? 1 : 0)
-                + " startApp=" + device.startApp + " \n").getBytes()));
+                + " startApp=" + (device.startApp.matches("[a-zA-Z0-9_.]*") ? device.startApp : "") + " \n").getBytes()));
     }
 
     // 连接Server
@@ -114,7 +121,7 @@ public class ClientStream {
         Thread.sleep(50);
         int reTry = 40;
         int reTryTime = timeoutDelay / reTry;
-        if (!device.isLinkDevice()) {
+        if (!device.isLinkDevice() && secureSocket == null) {
             long startTime = System.currentTimeMillis();
             boolean mainConn = false;
             InetSocketAddress inetSocketAddress = new InetSocketAddress(PublicTools.getIp(device.address), device.serverPort);
@@ -148,16 +155,20 @@ public class ClientStream {
         // 直连失败尝试ADB中转
         for (int i = 0; i < reTry; i++) {
             try {
-                if (mainBufferStream == null) mainBufferStream = adb.tcpForward(device.serverPort);
+                if (mainBufferStream == null) mainBufferStream = openServerStream(device.serverPort);
                 // 为了减少adb同步阻塞的问题，此处分开音视频流
                 if (videoBufferStream == null)
-                    videoBufferStream = adb.tcpForward(device.serverPort);
+                    videoBufferStream = openServerStream(device.serverPort);
                 return;
             } catch (Exception ignored) {
                 Thread.sleep(reTryTime);
             }
         }
         throw new Exception(AppData.applicationContext.getString(R.string.toast_connect_server));
+    }
+
+    private BufferStream openServerStream(int port) throws Exception {
+        return secureSocket == null ? adb.tcpForward(port) : adb.localSocketForward(secureSocket);
     }
 
     public String runShell(String cmd) throws Exception {

@@ -22,10 +22,16 @@ public class AdbTools {
     // 连接ADB
     public static Adb connectADB(Device device) throws Exception {
         String addressId = device.isLinkDevice() ? device.address : device.address + ":" + device.adbPort;
+        if (device.isSecureWireless()) {
+            if (device.wirelessPin == null) throw new SecurityException("Missing ADB TLS device key");
+            addressId = device.wirelessGuid + "|" + device.wirelessPin + "|" + addressId;
+        }
         Adb adb = allAdbConnect.get(addressId);
         if (adb == null || adb.isClosed()) {
             if (device.isLinkDevice())
                 adb = new Adb(usbDevicesList.get(addressId), AppData.keyPair);
+            else if (device.isSecureWireless())
+                adb = Adb.connectSecure(device.address, device.adbPort, device.wirelessPin);
             else adb = new Adb(PublicTools.getIp(device.address), device.adbPort, AppData.keyPair);
             Adb existing = allAdbConnect.putIfAbsent(addressId, adb);
             if (existing != null && !existing.isClosed()) {

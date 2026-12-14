@@ -4,6 +4,7 @@
 package top.saymzx.easycontrol.server.entity;
 
 public final class Options {
+    public static String socketName;
     public static int serverPort = 25166;
     public static boolean listenerClip = true;
     public static boolean isAudio = true;
@@ -22,6 +23,12 @@ public final class Options {
             String key = arg.substring(0, equalIndex);
             String value = arg.substring(equalIndex + 1);
             switch (key) {
+                case "socketName":
+                    if (!value.matches("easycontrol_[a-f0-9]{32}")) {
+                        throw new IllegalArgumentException("Invalid local socket name");
+                    }
+                    socketName = value;
+                    break;
                 case "serverPort":
                     serverPort = Integer.parseInt(value);
                     break;

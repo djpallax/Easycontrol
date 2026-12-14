@@ -20,3 +20,8 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 -keep class top.saymzx.easycontrol.*
+# Optional Conscrypt adapters for Android versions below this app's minimum SDK.
+-dontwarn com.android.org.conscrypt.SSLParametersImpl
+-dontwarn org.apache.harmony.xnet.provider.jsse.SSLParametersImpl
+-keep class org.conscrypt.Conscrypt { public static *; }
+-keep class org.conscrypt.OpenSSLProvider { public <init>(); }

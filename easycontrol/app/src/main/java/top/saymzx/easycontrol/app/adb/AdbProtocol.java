@@ -14,6 +14,7 @@ public class AdbProtocol {
     public static final int AUTH_TYPE_SIGNATURE = 2;
     public static final int AUTH_TYPE_RSA_PUBLIC = 3;
 
+    public static final int CMD_STLS = 0x534c5453;
     public static final int CMD_AUTH = 0x48545541;
     public static final int CMD_CNXN = 0x4e584e43;
     public static final int CMD_OPEN = 0x4e45504f;
@@ -30,6 +31,10 @@ public class AdbProtocol {
 
     public static ByteBuffer generateConnect() {
         return generateMessage(CMD_CNXN, CONNECT_VERSION, CONNECT_MAXDATA, CONNECT_PAYLOAD);
+    }
+
+    public static ByteBuffer generateStls() {
+        return generateMessage(CMD_STLS, 0x01000000, 0, null);
     }
 
     public static ByteBuffer generateAuth(int type, byte[] data) {
@@ -110,9 +115,12 @@ public class AdbProtocol {
             msg.arg0 = buffer.getInt();
             msg.arg1 = buffer.getInt();
             msg.payloadLength = buffer.getInt();
-//      msg.checksum = buffer.getInt();
-//      msg.magic = buffer.getInt();
-            if (msg.payloadLength > 0 && msg.payloadLength <= MAX_PAYLOAD) msg.payload = channel.read(msg.payloadLength);
+            buffer.getInt(); // Checksum is optional in modern ADB.
+            int magic = buffer.getInt();
+            if (magic != ~msg.command || msg.payloadLength < 0 || msg.payloadLength > MAX_PAYLOAD) {
+                throw new IOException("Invalid ADB header");
+            }
+            if (msg.payloadLength > 0) msg.payload = channel.read(msg.payloadLength);
 
             return msg;
         }

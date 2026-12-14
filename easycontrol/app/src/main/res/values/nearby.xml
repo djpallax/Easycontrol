@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_title">Nearby devices</string>
+    <string name="nearby_empty">Looking for devices on this Wi-Fi network…</string>
+    <string name="nearby_pair_hint">On the other Android, open Wireless debugging and choose Pair device with pairing code.</string>
+    <string name="nearby_linked">Connect to %1$s</string>
+    <string name="nearby_offline">%1$s · Offline</string>
+    <string name="nearby_forget">Forget this device on Easycontrol?</string>
+    <string name="nearby_wireless">Wireless debugging · %1$s</string>
+    <string name="nearby_pair">Pair device · %1$s</string>
+    <string name="nearby_legacy">Classic ADB · %1$s</string>
+    <string name="nearby_peer">%1$s · Easycontrol · %2$s</string>
+    <string name="nearby_legacy_warning">Classic ADB sends data without TLS encryption. Connect only if you trust this network and device.</string>
+    <string name="nearby_connect">Connect</string>
+    <string name="nearby_android_version">Wireless pairing requires Android 11 or newer.</string>
+    <string name="nearby_pair_title">Pair device</string>
+    <string name="nearby_pair_code">Enter the six-digit code displayed on the other Android.</string>
+    <string name="nearby_pair_success">Device paired. Tap its entry to connect.</string>
+    <string name="nearby_pair_failed">Pairing failed. Open a new code and try again.</string>
+    <string name="nearby_connect_failed">Could not open a TLS connection. Check Wireless debugging and try again.</string>
+    <string name="nearby_peer_changed">The device TLS key changed. Pair it again to confirm its identity.</string>
+</resources>

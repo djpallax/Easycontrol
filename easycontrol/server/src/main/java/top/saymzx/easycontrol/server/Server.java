@@ -3,6 +3,9 @@
  */
 package top.saymzx.easycontrol.server;
 
+import android.net.LocalServerSocket;
+import android.net.LocalSocket;
+
 import android.annotation.SuppressLint;
 import android.os.IBinder;
 import android.os.IInterface;
@@ -14,6 +17,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.io.Closeable;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 
@@ -32,8 +36,8 @@ import top.saymzx.easycontrol.server.wrappers.AudioManager;
 
 // 此部分代码摘抄借鉴了著名投屏软件Scrcpy的开源代码(https://github.com/Genymobile/scrcpy/tree/master/server)
 public final class Server {
-    private static Socket mainSocket;
-    private static Socket videoSocket;
+    private static Closeable mainSocket;
+    private static Closeable videoSocket;
     private static OutputStream mainOutputStream;
     private static OutputStream videoOutputStream;
     public static DataInputStream mainInputStream;
@@ -127,12 +131,36 @@ public final class Server {
     }
 
     private static void connectClient() throws IOException {
-        try (ServerSocket serverSocket = new ServerSocket(Options.serverPort)) {
-            mainSocket = serverSocket.accept();
-            videoSocket = serverSocket.accept();
-            mainOutputStream = mainSocket.getOutputStream();
-            videoOutputStream = videoSocket.getOutputStream();
-            mainInputStream = new DataInputStream(mainSocket.getInputStream());
+        if (Options.socketName != null) {
+            try (LocalServerSocket serverSocket = new LocalServerSocket(Options.socketName)) {
+                LocalSocket main = acceptAdbSocket(serverSocket);
+                mainSocket = main;
+                LocalSocket video = acceptAdbSocket(serverSocket);
+                videoSocket = video;
+                mainOutputStream = main.getOutputStream();
+                videoOutputStream = video.getOutputStream();
+                mainInputStream = new DataInputStream(main.getInputStream());
+            }
+        } else {
+            try (ServerSocket serverSocket = new ServerSocket(Options.serverPort)) {
+                Socket main = serverSocket.accept();
+                mainSocket = main;
+                Socket video = serverSocket.accept();
+                videoSocket = video;
+                mainOutputStream = main.getOutputStream();
+                videoOutputStream = video.getOutputStream();
+                mainInputStream = new DataInputStream(main.getInputStream());
+            }
+        }
+    }
+
+    private static LocalSocket acceptAdbSocket(LocalServerSocket server) throws IOException {
+        while (true) {
+            LocalSocket socket = server.accept();
+            int uid = socket.getPeerCredentials().getUid();
+            // adbd runs as shell on retail devices and may run as root on development builds.
+            if (uid == 2000 || uid == 0) return socket;
+            socket.close();
         }
     }
 

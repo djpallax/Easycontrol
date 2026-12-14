@@ -7,19 +7,33 @@ import java.net.Socket;
 import java.nio.ByteBuffer;
 
 public class TcpChannel implements AdbChannel {
-    private final Socket socket;
-    private final InputStream inputStream;
-    private final OutputStream outputStream;
+    private Socket socket;
+    private InputStream inputStream;
+    private OutputStream outputStream;
 
     public TcpChannel(String host, int port) throws IOException {
         socket = new Socket();
-        socket.connect(new java.net.InetSocketAddress(host, port), 10000);
-        // 注意：不能设置读超时(setSoTimeout)。直连模式下 ADB 连接在会话期间完全空闲（仅用于承载启动
-        // 服务端的 shell），一旦 30s 无数据就会抛 SocketTimeoutException → handleIn close() → shell 流关闭
-        // → 服务端 app_process 收到 SIGHUP 被杀死，会话意外断开。半开连接由写路径(writeToChannel catch)
-        // 和 close() 关闭通道解除阻塞来兜底。
-        inputStream = socket.getInputStream();
-        outputStream = socket.getOutputStream();
+        try {
+            socket.connect(new java.net.InetSocketAddress(host, port), 5000);
+            socket.setSoTimeout(8000);
+            inputStream = socket.getInputStream();
+            outputStream = socket.getOutputStream();
+        } catch (IOException e) {
+            socket.close();
+            throw e;
+        }
+    }
+
+    String upgrade(String host, int port, String expectedPin) throws Exception {
+        javax.net.ssl.SSLSocket encrypted = WirelessIdentity.upgrade(socket, host, port, expectedPin);
+        socket = encrypted;
+        inputStream = encrypted.getInputStream();
+        outputStream = encrypted.getOutputStream();
+        return WirelessIdentity.fingerprint(encrypted.getSession().getPeerCertificates()[0]);
+    }
+
+    void finishHandshake() throws IOException {
+        socket.setSoTimeout(0);
     }
 
     @Override
@@ -48,8 +62,6 @@ public class TcpChannel implements AdbChannel {
     @Override
     public void close() {
         try {
-            outputStream.close();
-            inputStream.close();
             socket.close();
         } catch (Exception ignored) {
         }

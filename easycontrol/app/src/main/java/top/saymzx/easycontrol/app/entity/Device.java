@@ -9,6 +9,8 @@ public class Device {
     public final int type;
     public String name;
     public String address = "";
+    public String wirelessGuid;
+    public String wirelessPin;
     public String startApp = "";
     public int adbPort = 5555;
     public int serverPort = 25166;
@@ -58,6 +60,10 @@ public class Device {
         return type == TYPE_NETWORK;
     }
 
+    public boolean isSecureWireless() {
+        return wirelessGuid != null;
+    }
+
     public boolean isLinkDevice() {
         return type == TYPE_LINK;
     }
@@ -70,6 +76,8 @@ public class Device {
         Device newDevice = new Device(uuid, type);
         newDevice.name = name;
         newDevice.address = address;
+        newDevice.wirelessGuid = wirelessGuid;
+        newDevice.wirelessPin = wirelessPin;
         newDevice.startApp = startApp;
         newDevice.adbPort = adbPort;
         newDevice.serverPort = serverPort;

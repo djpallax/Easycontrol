@@ -27,8 +27,44 @@ public class Adb {
     private final Set<Integer> pendingOpens = ConcurrentHashMap.newKeySet();
 
     public Adb(String address, int port, AdbKeyPair keyPair) throws Exception {
-        channel = new TcpChannel(address, port);
-        connect(keyPair);
+        TcpChannel tcp = new TcpChannel(address, port);
+        channel = tcp;
+        try {
+            connect(keyPair);
+            tcp.finishHandshake();
+        } catch (Exception e) {
+            close();
+            throw e;
+        }
+    }
+
+    private String peerPin;
+
+    public static Adb connectSecure(String host, int port, String expectedPin) throws Exception {
+        return new Adb(host, port, expectedPin);
+    }
+
+    private Adb(String host, int port, String expectedPin) throws Exception {
+        TcpChannel tcp = new TcpChannel(host, port);
+        channel = tcp;
+        try {
+            channel.write(AdbProtocol.generateConnect());
+            AdbProtocol.AdbMessage message = AdbProtocol.AdbMessage.parseAdbMessage(channel);
+            if (message.command != AdbProtocol.CMD_STLS || message.arg0 != 0x01000000
+                    || message.payloadLength != 0) throw new IOException("ADB TLS required");
+            channel.write(AdbProtocol.generateStls());
+            peerPin = tcp.upgrade(host, port, expectedPin);
+            message = AdbProtocol.AdbMessage.parseAdbMessage(channel);
+            tcp.finishHandshake();
+            finishConnect(message);
+        } catch (Exception e) {
+            close();
+            throw e;
+        }
+    }
+
+    public String getPeerPin() {
+        return peerPin;
     }
 
     public Adb(UsbDevice usbDevice, AdbKeyPair keyPair) throws Exception {
@@ -49,9 +85,13 @@ public class Adb {
                 message = AdbProtocol.AdbMessage.parseAdbMessage(channel);
             }
         }
-        if (message.command != AdbProtocol.CMD_CNXN) {
+        finishConnect(message);
+    }
+
+    private void finishConnect(AdbProtocol.AdbMessage message) throws IOException {
+        if (message.command != AdbProtocol.CMD_CNXN || message.arg1 < 1024 || message.arg1 > 1024 * 1024) {
             channel.close();
-            throw new Exception("ADB连接失败");
+            throw new IOException("ADB连接失败");
         }
         MAX_DATA = message.arg1;
         // 启动后台进程
