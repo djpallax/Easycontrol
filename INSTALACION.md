@@ -1,0 +1,74 @@
+# Easycontrol local
+
+El fork se instala como **Easycontrol** con el identificador `io.github.djpallax.easycontrol`. Puede convivir con la aplicación original. La variante de desarrollo agrega el sufijo `.debug`.
+
+## Compilar en Arch Linux
+
+Se usaron OpenJDK 25, Android SDK Platform 35, Build-Tools 37.0.0 y ADB. El proyecto compila el código Java para Java 17. El wrapper descarga Gradle 9.9.1 durante la primera compilación. Para verificar el espacio y usar herramientas ya instaladas:
+
+```sh
+df -h .
+java -version
+adb version
+```
+
+Descargá [SDK Platform 35](https://dl.google.com/android/repository/platform-35_r02.zip) y [Build-Tools 37](https://dl.google.com/android/repository/build-tools_r37_linux.zip) después de leer las [condiciones del SDK](https://developer.android.com/studio/terms). Podés usar el paquete `android-tools` de Arch para ADB. La compilación no utiliza Android Studio, un emulador ni el NDK.
+
+```sh
+sdk="$HOME/Android/Sdk"
+mkdir -p "$sdk/platforms" "$sdk/build-tools"
+unzip platform-35_r02.zip -d "$sdk/platforms"
+unzip build-tools_r37_linux.zip -d "$sdk/build-tools"
+mv "$sdk/build-tools/android-37.0" "$sdk/build-tools/37.0.0"
+printf 'sdk.dir=%s\n' "$sdk" > easycontrol/local.properties
+```
+
+### Firmar e instalar
+
+Usá siempre la misma clave para actualizar esta instalación. La compilación busca el archivo `easycontrol.p12` y un `signing.properties` con una propiedad `storePassword` en `~/.config/easycontrol`. La variable `EASYCONTROL_SIGNING_DIR` permite elegir otra ubicación. Creá el directorio y los archivos fuera del repositorio con permisos privados.
+
+```sh
+umask 077
+mkdir -p "$HOME/.config/easycontrol"
+keytool -genkeypair -storetype PKCS12 \
+  -keystore "$HOME/.config/easycontrol/easycontrol.p12" \
+  -alias easycontrol -keyalg RSA -keysize 3072 -validity 10000
+```
+
+Escribí en `signing.properties` la propiedad `storePassword` con la contraseña definida al crear el almacén. Luego ejecutá:
+
+```sh
+cd easycontrol
+./gradlew :app:assembleRelease
+adb devices -l
+adb install -r app/build/outputs/apk/release/Easycontrol_v1.6.2_release.apk
+```
+
+Para desarrollo también podés ejecutar `./gradlew :app:assembleDebug` e instalar el APK de `app/build/outputs/apk/debug/`. Gradle firma esa variante con la clave de depuración local.
+
+## Conectar dos Android
+
+1. Conectá ambos dispositivos a la misma red Wi-Fi. Abrí Easycontrol y concedé el permiso para mostrar ventanas flotantes en el dispositivo que va a controlar.
+2. En el equipo que querés controlar, abrí **Opciones de desarrollador → Depuración inalámbrica → Vincular dispositivo con un código de vinculación**. Android 11 o posterior ofrece este flujo.
+3. En **Dispositivos cercanos**, tocá **Vincular dispositivo** e ingresá los seis dígitos. Tocá el dispositivo vinculado cuando aparezca disponible. Android anuncia puertos independientes para vincular y para conectar.
+4. Al volver a abrir Easycontrol, tocá la entrada guardada. La app busca el GUID de ADB anunciado y resuelve el endpoint actual. Si Android regenera la clave TLS de `adbd`, repetí el emparejamiento. Una pulsación larga permite quitar la entrada local. Para revocar el acceso en Android, quitá Easycontrol desde los dispositivos vinculados de **Depuración inalámbrica**.
+
+Easycontrol anuncia su presencia mientras la pantalla principal está visible. La presencia indica que la app está abierta. Android publica los servicios de depuración de forma independiente y conserva la autorización del usuario. Si la red aísla sus clientes o bloquea multicast, la lista puede quedar vacía. Las conexiones manuales del fork siguen disponibles desde **+**, y USB conserva su flujo de autorización.
+
+## Seguridad del transporte
+
+- `_adb-tls-pairing._tcp` se usa para el intercambio TLS y SPAKE2. El código no va a preferencias ni a registros. La clave RSA del cliente se cifra con AES-GCM mediante una clave guardada en Android Keystore y se mantiene en el directorio privado excluido de copias de seguridad. La clave se descifra en memoria para realizar la autenticación TLS.
+- `_adb-tls-connect._tcp` se usa para sesiones de depuración inalámbrica. Easycontrol exige la transición ADB a TLS 1.3 antes de abrir servicios. El servidor abre un socket Unix con un nombre aleatorio y comprueba las credenciales de los procesos que se conectan. Video, audio, portapapeles, archivos y control de una sesión segura pasan por ADB cifrado.
+- El emparejamiento aporta un GUID autenticado por el intercambio con código. AOSP usa claves distintas para el servidor de emparejamiento y para `adbd`. Easycontrol fija la huella de la clave pública de `adbd` al establecer la primera sesión en la dirección usada para vincular. El anuncio mDNS por sí solo puede ser falsificado y la primera fijación confía en la red y en ese endpoint. Las conexiones posteriores comprueban la huella antes de abrir el servidor de control.
+- `_adb._tcp` identifica ADB tradicional. Sus conexiones y el streaming directo heredado pueden usar texto claro. La lista de cercanos solicita confirmación antes de iniciarlas.
+- El receptor USB del sistema escucha acciones protegidas. La respuesta al permiso USB se recibe de forma privada. El broadcast de control remoto se eliminó. La actividad pública para adjuntos USB verifica que el dispositivo esté conectado y autorizado.
+- Se retiraron el actualizador HTTP, los enlaces externos de ajustes y la comprobación de activación de la actividad USB. La app conserva acceso a la red para ADB, descubrimiento local y las direcciones que el usuario introduce manualmente.
+
+Consultá las [atribuciones y fuentes](TERCEROS.md).
+
+## Verificación en un Galaxy S23 con Android 16
+
+- Se compiló y firmó el APK de lanzamiento en Arch y se instaló por ADB/USB junto al paquete original. La pantalla principal abrió en español.
+- El teléfono resolvió cuatro anuncios DNS-SD de prueba publicados desde Arch. Mostró la presencia de Easycontrol, ADB tradicional y dos puertos diferentes para conexión TLS y emparejamiento.
+- Una prueba de instrumentación ejecutó el cliente Android contra el `adbd` inalámbrico del mismo S23. Aceptó el código de seis dígitos de Android, abrió una shell sobre TLS, reconectó con la huella fijada, subió y ejecutó el servidor original adaptado y leyó las cabeceras de audio y video desde el socket Unix. La sesión anunció audio activo y video de 288 × 640.
+- Queda por probar una sesión completa con dos Android físicos, incluida la interacción táctil y la reproducción de audio, y el control USB de Android a Android. El USB del S23 se usó para instalar y ejecutar la prueba desde Arch.

@@ -60,6 +60,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    sourceSets.main.assets.srcDir('../../licenses')
+
     packagingOptions {
         resources.excludes.add("META-INF/*")
     }

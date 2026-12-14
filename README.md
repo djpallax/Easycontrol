@@ -1,3 +1,5 @@
+La [guía de instalación y uso del fork local](INSTALACION.md) está disponible en español.
+
 # 易控 EasyControl
 
 > 安卓端控制安卓端的远程投屏工具，基于 Scrcpy 协议魔改实现。
