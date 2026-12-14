@@ -322,6 +322,8 @@ public final class NearbyPanel {
         }
         busy = true;
         new Thread(() -> {
+            boolean unreachable = false;
+            boolean changedKey = false;
             for (Endpoint candidate : candidates) {
                 try {
                     Adb probe = Adb.connectSecure(candidate.host(), candidate.port(), firstConnection ? null : savedPin);
@@ -335,12 +337,18 @@ public final class NearbyPanel {
                     });
                     return;
                 } catch (Exception error) {
-                    android.util.Log.w("EasycontrolNearby", "Could not use advertised TLS endpoint", error);
+                    for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+                        if (cause instanceof java.security.cert.CertificateException) changedKey = true;
+                        if (cause instanceof java.net.SocketTimeoutException
+                                || cause instanceof java.net.NoRouteToHostException) unreachable = true;
+                    }
                 }
             }
+            int failure = changedKey ? R.string.nearby_peer_changed
+                    : unreachable ? R.string.toast_connect_network_error : R.string.nearby_connect_failed;
             activity.runOnUiThread(() -> {
                 busy = false;
-                if (active) toast(R.string.nearby_connect_failed);
+                if (active) toast(failure);
             });
         }, "adb-check-peer").start();
     }
