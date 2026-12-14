@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?><!-- 感谢群友 @λ 提供的翻译，原谅我之前只能用机器翻译 -->
 <resources>
-    <string name="app_name">EasyControl•RS</string>
-    <string name="app_name_simple">EasyControl•RainySeason</string>
-    <string name="app_name_dev">EasyControlBeta</string>
+    <string name="app_name">Easycontrol</string>
+    <string name="app_name_simple">Easycontrol</string>
+    <string name="app_name_dev">Easycontrol</string>
 
     <!-- 页面标题 -->
     <string name="title_device_detail">Device Settings</string>
