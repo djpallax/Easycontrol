@@ -2,11 +2,32 @@ package top.saymzx.easycontrol.app.adb;
 
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
+import android.util.AtomicFile;
 import android.util.Base64;
+
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.math.BigInteger;
+import java.nio.ByteBuffer;
 
 import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
+import java.security.KeyFactory;
+import java.security.SecureRandom;
+import java.security.cert.CertificateFactory;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.Date;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
@@ -20,25 +41,92 @@ import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 
 import io.github.muntashirakon.adb.PairingConnectionCtx;
+import top.saymzx.easycontrol.app.entity.AppData;
 
 public final class WirelessIdentity {
     private static final String KEY_ALIAS = "easycontrol-wireless-adb";
+    private static final String STORAGE_KEY_ALIAS = "easycontrol-wireless-storage";
+    private static final int IV_SIZE = 12;
 
     private static synchronized KeyStore.PrivateKeyEntry key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        if (!store.containsAlias(KEY_ALIAS)) {
-            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA", "AndroidKeyStore");
-            generator.initialize(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN)
-                    .setKeySize(2048)
-                    .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384,
-                            KeyProperties.DIGEST_SHA512)
-                    .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PSS,
-                            KeyProperties.SIGNATURE_PADDING_RSA_PKCS1)
-                    .build());
-            generator.generateKeyPair();
+        AtomicFile encrypted = new AtomicFile(new File(
+                AppData.applicationContext.getNoBackupFilesDir(), "wireless-identity"));
+        if (encrypted.getBaseFile().exists()) {
+            SecretKey wrappingKey = (SecretKey) store.getKey(STORAGE_KEY_ALIAS, null);
+            if (wrappingKey == null) throw new GeneralSecurityException("Wireless identity key unavailable");
+            byte[] bytes = encrypted.readFully();
+            if (bytes.length < IV_SIZE + 16 || bytes.length > 8192) {
+                throw new GeneralSecurityException("Invalid encrypted ADB identity");
+            }
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, wrappingKey, new GCMParameterSpec(128, bytes, 0, IV_SIZE));
+            byte[] clear = cipher.doFinal(bytes, IV_SIZE, bytes.length - IV_SIZE);
+            try {
+                ByteBuffer input = ByteBuffer.wrap(clear);
+                int keyLength = input.getInt();
+                if (keyLength < 1 || keyLength >= input.remaining()) {
+                    throw new GeneralSecurityException("Invalid stored ADB key");
+                }
+                byte[] pkcs8 = new byte[keyLength];
+                try {
+                    input.get(pkcs8);
+                    PrivateKey key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(pkcs8));
+                    X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
+                            .generateCertificate(new ByteArrayInputStream(clear, input.position(), input.remaining()));
+                    return new KeyStore.PrivateKeyEntry(key, new X509Certificate[]{certificate});
+                } finally {
+                    Arrays.fill(pkcs8, (byte) 0);
+                }
+            } finally {
+                Arrays.fill(clear, (byte) 0);
+            }
         }
-        return (KeyStore.PrivateKeyEntry) store.getEntry(KEY_ALIAS, null);
+
+        SecretKey wrappingKey = (SecretKey) store.getKey(STORAGE_KEY_ALIAS, null);
+        if (wrappingKey == null) {
+            KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            generator.init(new KeyGenParameterSpec.Builder(STORAGE_KEY_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setKeySize(256)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+            wrappingKey = generator.generateKey();
+        }
+        KeyPairGenerator rsa = KeyPairGenerator.getInstance("RSA");
+        rsa.initialize(2048);
+        java.security.KeyPair key = rsa.generateKeyPair();
+        X500Name name = new X500Name("CN=Easycontrol");
+        long now = System.currentTimeMillis();
+        X509Certificate certificate = new JcaX509CertificateConverter().getCertificate(
+                new JcaX509v3CertificateBuilder(name, new BigInteger(128, new SecureRandom()).setBit(127),
+                        new Date(now - 86400000L), new Date(now + 315576000000L), name, key.getPublic())
+                        .build(new JcaContentSignerBuilder("SHA256withRSA").build(key.getPrivate())));
+        byte[] pkcs8 = key.getPrivate().getEncoded();
+        byte[] cert = certificate.getEncoded();
+        byte[] plaintext = ByteBuffer.allocate(Integer.BYTES + pkcs8.length + cert.length)
+                .putInt(pkcs8.length).put(pkcs8).put(cert).array();
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, wrappingKey);
+            byte[] iv = cipher.getIV();
+            if (iv.length != IV_SIZE) throw new GeneralSecurityException("Unexpected AES-GCM IV length");
+            byte[] ciphertext = cipher.doFinal(plaintext);
+            FileOutputStream out = encrypted.startWrite();
+            try {
+                out.write(iv);
+                out.write(ciphertext);
+                encrypted.finishWrite(out);
+            } catch (Exception error) {
+                encrypted.failWrite(out);
+                throw error;
+            }
+        } finally {
+            Arrays.fill(pkcs8, (byte) 0);
+            Arrays.fill(plaintext, (byte) 0);
+        }
+        return new KeyStore.PrivateKeyEntry(key.getPrivate(), new X509Certificate[]{certificate});
     }
 
     public static String pair(String host, int port, byte[] code) throws Exception {
@@ -56,7 +144,6 @@ public final class WirelessIdentity {
 
     static SSLSocket upgrade(Socket socket, String host, int port, String expectedPin) throws Exception {
         KeyStore.PrivateKeyEntry entry = key();
-        // The standard platform provider can sign with an Android Keystore key.
         SSLContext tls = SSLContext.getInstance("TLSv1.3");
         tls.init(new javax.net.ssl.KeyManager[]{new ClientKeyManager(entry)},
                 new TrustManager[]{new X509TrustManager() {
