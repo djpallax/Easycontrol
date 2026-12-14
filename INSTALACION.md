@@ -55,6 +55,14 @@ Para desarrollo también podés ejecutar `./gradlew :app:assembleDebug` e instal
 
 Easycontrol anuncia su presencia mientras la pantalla principal está visible. La presencia indica que la app está abierta. Android publica los servicios de depuración de forma independiente y conserva la autorización del usuario. Si la red aísla sus clientes o bloquea multicast, la lista puede quedar vacía. Las conexiones manuales del fork siguen disponibles desde **+**, y USB conserva su flujo de autorización.
 
+### Controlar el S23 desde la Lenovo sin router
+
+1. Completá primero la vinculación y una conexión TLS en una red compartida. Así la Lenovo conserva la huella del S23. En el punto de acceso de esta tablet, Android no entregó los anuncios mDNS necesarios para vincular desde cero.
+2. En la Lenovo, apagá el Wi-Fi si querés desconectarla del router. En Easycontrol tocá **Crear red local sin Internet** y permití el acceso a dispositivos cercanos. Esta función usa el punto de acceso local de Android 13 o posterior. Mantené abierta la actividad principal. Al destruirse, libera la red.
+3. Tocá **Red local activa** para consultar el nombre y la contraseña temporales. En el S23, conectate a esa red y aceptá mantener la conexión sin Internet. Activá **Depuración inalámbrica** para esa red.
+4. Si el equipo aparece disponible, tocá **Conectar**. Si figura sin conexión, tocá **Ingresar IP** en la entrada guardada. Escribí la IPv4 privada indicada por los detalles de **Wi-Fi** del S23 seguida de dos puntos y del puerto de **Depuración inalámbrica**, por ejemplo `10.0.0.12:34567`. Samsung puede mostrar la IP de datos móviles en la pantalla de depuración. El puerto del diálogo de seis dígitos solo sirve para vincular. La conexión manual comprueba la misma huella TLS.
+5. Para escuchar el audio, activá el volumen multimedia en la Lenovo. Para terminar, cerrá la ventana, desactivá la depuración inalámbrica si ya no la usás y tocá **Red local activa → Apagar red** en la Lenovo.
+
 ## Seguridad del transporte
 
 - `_adb-tls-pairing._tcp` se usa para el intercambio TLS y SPAKE2. El código no va a preferencias ni a registros. La clave RSA del cliente se cifra con AES-GCM mediante una clave guardada en Android Keystore y se mantiene en el directorio privado excluido de copias de seguridad. La clave se descifra en memoria para realizar la autenticación TLS.
@@ -74,4 +82,7 @@ Consultá las [atribuciones y fuentes](TERCEROS.md).
 - Cada equipo mostró al otro en la lista de presencia cuando la pantalla principal de Easycontrol estaba abierta en ambos.
 - Con un Galaxy S23 (Android 16) como controlador y una Lenovo TB375FC (Android 17) como receptor, el APK de lanzamiento vinculó ambos mediante código y mostró el video H.265 de la tablet en la ventana flotante. Se comprobó el botón Inicio y se abrió el ajuste de Pantalla de la Lenovo tocando dentro de la imagen remota. El S23 inicializó el decodificador Opus.
 - La tablet cambió el puerto de depuración de 40657 a 33747. El mismo dispositivo guardado reconectó con un toque, conservó la huella TLS y abrió la ventana por el puerto nuevo.
-- El USB se usó para instalar y dirigir las pruebas desde Arch. Quedan por verificar un enlace USB directo entre los dos Android, una sesión completa con ADB tradicional, un cambio de IP en una sesión real y la salida de audio de extremo a extremo.
+- En sentido inverso, la Lenovo controló el Galaxy S23+ con video H.265 en una ventana flotante. También funcionó con los dos equipos fuera de la red doméstica. La tablet creó la red local desde Easycontrol y se verificó el socket entre las dos IP de esa red, con nueva IP y puerto del teléfono. El botón Inicio de la ventana cambió la actividad del S23 al lanzador.
+- En ambas redes se reprodujeron 733 Hz, silencio y 1187 Hz en el S23. Un medidor de la mezcla digital de salida de Android en la Lenovo detectó los tonos en orden y el intervalo de silencio. La medición no incluye el altavoz físico ni contenidos protegidos.
+- Una instalación de desarrollo separada en la Lenovo, sin preferencias ni vinculaciones previas, mostró el modelo del S23 mediante el anuncio de Easycontrol en la red compartida. Se conservó el historial de la versión de lanzamiento.
+- El USB se usó para instalar, dirigir las pruebas y medir resultados desde Arch. Quedan por verificar un enlace USB directo entre los dos Android y una sesión completa con ADB tradicional.
