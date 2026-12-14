@@ -39,23 +39,21 @@ public class SetActivity extends AppCompatActivity {
             Toast.makeText(this, getString(R.string.toast_success), Toast.LENGTH_SHORT).show();
         }).getRoot());
         activitySetBinding.setOther.addView(ViewTools.createTextCard(this, getString(R.string.set_other_locale), () -> {
-            AppData.setting.setLocale(AppData.setting.getLocale().equals("en") ? "zh" : "en");
-            // 弹窗提示是否立即重启应用
+            String[] locales = {"", "es", "en", "zh"};
+            String[] names = {getString(R.string.locale_system), "Español", "English", "中文"};
             new AlertDialog.Builder(this)
-                    .setMessage(R.string.locale_changed)
-                    .setPositiveButton(R.string.locale_restart, (d, w) -> {
-                        Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
-                        if (intent != null) {
-                            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-                            startActivity(intent);
-                            System.exit(0);
-                        }
-                    })
+                    .setTitle(R.string.set_other_locale)
+                    .setSingleChoiceItems(names, java.util.Arrays.asList(locales).indexOf(AppData.setting.getLocale()),
+                            (choice, selected) -> {
+                                AppData.setting.setLocale(locales[selected]);
+                                choice.dismiss();
+                                ViewTools.setLocale(this);
+                                if (AppData.mainActivity != null) AppData.mainActivity.recreate();
+                                recreate();
+                            })
                     .setNegativeButton(android.R.string.cancel, null)
-                    .setCancelable(false)
                     .show();
         }).getRoot());
-        // 关于
     }
 
     // 设置按钮监听

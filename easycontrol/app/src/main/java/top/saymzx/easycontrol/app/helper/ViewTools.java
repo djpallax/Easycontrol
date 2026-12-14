@@ -54,6 +54,7 @@ public class ViewTools {
         if (locale.equals("")) config.locale = Locale.getDefault();
         else if (locale.equals("en")) config.locale = Locale.ENGLISH;
         else if (locale.equals("zh")) config.locale = Locale.CHINESE;
+        else if (locale.equals("es")) config.locale = Locale.forLanguageTag("es");
         resources.updateConfiguration(config, resources.getDisplayMetrics());
     }
 

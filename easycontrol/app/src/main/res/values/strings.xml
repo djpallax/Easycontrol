@@ -208,4 +208,5 @@
     <string name="locale_changed">语言已切换，是否立即重启应用以生效？</string>
     <string name="locale_restart">重启</string>
 
+    <string name="locale_system">跟随系统</string>
 </resources>

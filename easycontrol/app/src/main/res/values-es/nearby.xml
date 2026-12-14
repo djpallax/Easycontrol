@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nearby_title">Dispositivos cercanos</string>
+    <string name="nearby_empty">Buscando dispositivos en esta red Wi-Fi…</string>
+    <string name="nearby_pair_hint">En el otro Android, abrí Depuración inalámbrica y elegí Vincular dispositivo con código.</string>
+    <string name="nearby_linked">Conectar con %1$s</string>
+    <string name="nearby_offline">%1$s · Sin conexión</string>
+    <string name="nearby_forget">¿Quitar este dispositivo de Easycontrol?</string>
+    <string name="nearby_wireless">Depuración inalámbrica · %1$s</string>
+    <string name="nearby_pair">Vincular dispositivo · %1$s</string>
+    <string name="nearby_legacy">ADB tradicional · %1$s</string>
+    <string name="nearby_peer">%1$s · Easycontrol · %2$s</string>
+    <string name="nearby_legacy_warning">ADB tradicional transmite datos sin cifrado TLS. Conectate solo si confiás en la red y el dispositivo.</string>
+    <string name="nearby_connect">Conectar</string>
+    <string name="nearby_android_version">La vinculación inalámbrica requiere Android 11 o posterior.</string>
+    <string name="nearby_pair_title">Vincular dispositivo</string>
+    <string name="nearby_pair_code">Ingresá los seis dígitos que muestra el otro Android.</string>
+    <string name="nearby_pair_success">Dispositivo vinculado. Tocá su nombre para conectarte.</string>
+    <string name="nearby_pair_failed">No se pudo vincular. Generá otro código y volvé a intentar.</string>
+    <string name="nearby_connect_failed">No se pudo abrir una conexión TLS. Revisá la depuración inalámbrica y volvé a intentar.</string>
+    <string name="nearby_peer_changed">Cambió la clave TLS del dispositivo. Volvé a vincularlo para confirmar su identidad.</string>
+</resources>

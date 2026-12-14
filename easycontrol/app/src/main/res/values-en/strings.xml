@@ -24,7 +24,7 @@
     <string name="set_other_custom_key">Custom ADB key</string>
     <string name="set_other_reset_key">Reset ADB key</string>
     <string name="set_other_ip">IP addresses</string>
-    <string name="set_other_locale">Change language(中文/English)</string>
+    <string name="set_other_locale">Language</string>
     <string name="set_about_website">Homepage</string>
     <string name="set_about_privacy">Privacy Policy</string>
     <string name="set_about_version">Version: </string>
@@ -208,4 +208,5 @@
     <string name="locale_changed">Language changed, restart the app to take effect?</string>
     <string name="locale_restart">Restart</string>
 
+    <string name="locale_system">System language</string>
 </resources>
