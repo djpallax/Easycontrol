@@ -66,9 +66,12 @@ Easycontrol anuncia su presencia mientras la pantalla principal está visible. L
 
 Consultá las [atribuciones y fuentes](TERCEROS.md).
 
-## Verificación en un Galaxy S23 con Android 16
+## Verificación en dispositivos físicos
 
 - Se compiló y firmó el APK de lanzamiento en Arch y se instaló por ADB/USB junto al paquete original. La pantalla principal abrió en español.
 - El teléfono resolvió cuatro anuncios DNS-SD de prueba publicados desde Arch. Mostró la presencia de Easycontrol, ADB tradicional y dos puertos diferentes para conexión TLS y emparejamiento.
 - Una prueba de instrumentación ejecutó el cliente Android contra el `adbd` inalámbrico del mismo S23. Aceptó el código de seis dígitos de Android, abrió una shell sobre TLS, reconectó con la huella fijada, subió y ejecutó el servidor original adaptado y leyó las cabeceras de audio y video desde el socket Unix. La sesión anunció audio activo y video de 288 × 640.
-- Queda por probar una sesión completa con dos Android físicos, incluida la interacción táctil y la reproducción de audio, y el control USB de Android a Android. El USB del S23 se usó para instalar y ejecutar la prueba desde Arch.
+- Cada equipo mostró al otro en la lista de presencia cuando la pantalla principal de Easycontrol estaba abierta en ambos.
+- Con un Galaxy S23 (Android 16) como controlador y una Lenovo TB375FC (Android 17) como receptor, el APK de lanzamiento vinculó ambos mediante código y mostró el video H.265 de la tablet en la ventana flotante. Se comprobó el botón Inicio y se abrió el ajuste de Pantalla de la Lenovo tocando dentro de la imagen remota. El S23 inicializó el decodificador Opus.
+- La tablet cambió el puerto de depuración de 40657 a 33747. El mismo dispositivo guardado reconectó con un toque, conservó la huella TLS y abrió la ventana por el puerto nuevo.
+- El USB se usó para instalar y dirigir las pruebas desde Arch. Quedan por verificar un enlace USB directo entre los dos Android, una sesión completa con ADB tradicional, un cambio de IP en una sesión real y la salida de audio de extremo a extremo.

@@ -20,4 +20,6 @@ El fork conserva la licencia [GPLv3 del proyecto](LICENSE). Parte de [yutils/Eas
 
 Para ejercer las opciones de modificación de LGPLv3 podés compilar este repositorio con una versión modificada de Spake2-Java. Cambiá la declaración de esa dependencia en `easycontrol/app/build.gradle` por `implementation files('/ruta/al/spake2-java-modificado.jar')` y reconstruí e instalá siguiendo la [guía](INSTALACION.md). Una instalación firmada con otra clave requiere retirar la instalación anterior del mismo identificador o elegir un identificador distinto para tu compilación.
 
+La captura en Android moderno usa el mecanismo de pantalla virtual de [scrcpy](https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/video/ScreenCapture.java), proyecto bajo Apache-2.0.
+
 Documentación de protocolo usada para la auditoría: [mDNS de ADB](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/adb_mdns.cpp), [cliente de vinculación AOSP](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/client/adb_wifi.cpp), [autenticación del daemon](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/daemon/auth.cpp) y [Android NsdManager](https://developer.android.com/reference/android/net/nsd/NsdManager).
