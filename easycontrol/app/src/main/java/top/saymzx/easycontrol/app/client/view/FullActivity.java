@@ -88,14 +88,26 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
         activityFullBinding.buttonMouse.setImageTintList(ColorStateList.valueOf(getResources().getColor(mouse ? R.color.mouseActive : R.color.clientNavIcon)));
         if (mouse) clientController.showCursorOverlay();
         activityFullBinding.textureViewLayout.post(this::updateMaxSize);
-        // 页面自动旋转
+        activityFullBinding.textureViewLayout.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (inMultiWindow() && (r - l != or - ol || b - t != ob - ot)) updateMaxSize();
+        });
+    }
+
+    private boolean inMultiWindow() {
+        return android.os.Build.VERSION.SDK_INT >= 24 && isInMultiWindowMode();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (device == null || clientController == null) return;
         AppData.sensorManager.registerListener(this, AppData.sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER), SensorManager.SENSOR_DELAY_NORMAL);
     }
 
     @Override
     protected void onPause() {
         AppData.sensorManager.unregisterListener(this);
-        if (device == null || clientController == null) {
+        if (device == null || clientController == null || inMultiWindow()) {
             super.onPause();
             return;
         }
@@ -170,6 +182,7 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
     private void updateMaxSize() {
         int width = activityFullBinding.textureViewLayout.getMeasuredWidth();
         int height = activityFullBinding.textureViewLayout.getMeasuredHeight();
+        if (width <= 0 || height <= 0 || isClose) return;
         ByteBuffer byteBuffer = ByteBuffer.allocate(8);
         byteBuffer.putInt(width);
         byteBuffer.putInt(height);
@@ -414,7 +427,7 @@ public class FullActivity extends AppCompatActivity implements SensorEventListen
 
     @Override
     public void onSensorChanged(SensorEvent sensorEvent) {
-        if (!autoRotate || Sensor.TYPE_ACCELEROMETER != sensorEvent.sensor.getType()) return;
+        if (inMultiWindow() || !autoRotate || Sensor.TYPE_ACCELEROMETER != sensorEvent.sensor.getType()) return;
         float[] values = sensorEvent.values;
         float x = values[0];
         float y = values[1];
