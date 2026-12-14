@@ -299,6 +299,7 @@ public final class Server {
 
     // 释放资源
     private static void release() {
+        Device.cancelTouches();
         for (int i = 0; i < 4; i++) {
             try {
                 switch (i) {

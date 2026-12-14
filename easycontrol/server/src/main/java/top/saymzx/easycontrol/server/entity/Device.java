@@ -255,16 +255,29 @@ public final class Device {
 
     private static final PointersState pointersState = new PointersState();
 
-    public static void touchEvent(int action, Float x, Float y, int pointerId, int offsetTime) {
+    public static synchronized void cancelTouches() {
+        int count = pointersState.update();
+        if (count == 0) return;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, count,
+                pointersState.pointerProperties, pointersState.pointerCoords, 0, 0, 1f, 1f,
+                0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        pointersState.clear();
+        injectEvent(cancel);
+        cancel.recycle();
+    }
+
+    public static synchronized void touchEvent(int action, Float x, Float y, int pointerId, int offsetTime) {
         Pointer pointer = pointersState.get(pointerId);
 
+        if (pointer != null && action == MotionEvent.ACTION_DOWN) {
+            cancelTouches();
+            pointer = null;
+        }
         if (pointer == null) {
             if (action != MotionEvent.ACTION_DOWN) return;
             pointer = pointersState.newPointer(pointerId, SystemClock.uptimeMillis() - 50);
-        } else if (action == MotionEvent.ACTION_DOWN) {
-            // 同一指针再次收到按下：说明客户端丢失了上一次抬起(旋转/切换视图时触摸流被取消)，
-            // 用当前时间重置按下时刻，避免注入的事件时间戳远落后于现在而被系统或应用丢弃
-            pointer.downTime = SystemClock.uptimeMillis() - 50;
+            if (pointer == null) return;
         }
 
         pointer.x = x * displayInfo.width;

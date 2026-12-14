@@ -36,7 +36,7 @@ public class ClientStream {
     private BufferStream shell;
     private final String secureSocket;
     private Thread connectThread = null;
-    private static final String serverName = "/data/local/tmp/djpallax_easycontrol_server_" + BuildConfig.VERSION_CODE + "_mirror2.jar";
+    private static final String serverName = "/data/local/tmp/djpallax_easycontrol_server_" + BuildConfig.VERSION_CODE + "_mirror3.jar";
     private static final boolean supportH265 = DecodecTools.isSupportH265();
     private static final boolean supportOpus = DecodecTools.isSupportOpus();
 

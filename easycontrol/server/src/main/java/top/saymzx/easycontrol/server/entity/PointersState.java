@@ -54,6 +54,10 @@ public final class PointersState {
         pointers.remove(pointerId);
     }
 
+    public void clear() {
+        pointers.clear();
+    }
+
     public int update() {
         int i = 0;
         for (Pointer value : pointers.values()) {
