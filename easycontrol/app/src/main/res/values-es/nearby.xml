@@ -4,7 +4,7 @@
     <string name="nearby_empty">Buscando dispositivos en esta red Wi-Fi…</string>
     <string name="nearby_pair_hint">En el otro Android, abrí Depuración inalámbrica y elegí Vincular dispositivo con código.</string>
     <string name="nearby_linked">Conectar con %1$s</string>
-    <string name="nearby_offline">%1$s · Sin conexión</string>
+    <string name="nearby_offline">%1$s · Sin conexión · Ingresar IP</string>
     <string name="nearby_forget">¿Quitar este dispositivo de Easycontrol?</string>
     <string name="nearby_wireless">Depuración inalámbrica · %1$s</string>
     <string name="nearby_pair">Vincular dispositivo · %1$s</string>
@@ -19,4 +19,11 @@
     <string name="nearby_pair_failed">No se pudo vincular. Generá otro código y volvé a intentar.</string>
     <string name="nearby_connect_failed">No se pudo abrir una conexión TLS. Revisá la depuración inalámbrica y volvé a intentar.</string>
     <string name="nearby_peer_changed">Cambió la clave TLS del dispositivo. Volvé a vincularlo para confirmar su identidad.</string>
+    <string name="hotspot_create">Crear red local sin Internet</string>
+    <string name="hotspot_active">Red local activa · Ver datos o apagar</string>
+    <string name="hotspot_details">Conectá el otro dispositivo a esta red. Después activá Depuración inalámbrica.\n\nRed: %1$s\nContraseña: %2$s</string>
+    <string name="hotspot_stop">Apagar red</string>
+    <string name="hotspot_failed">No se pudo crear la red. Revisá los permisos y el punto de acceso de Android.</string>
+    <string name="nearby_manual">Ingresá la IPv4 privada de los ajustes de Wi-Fi del otro dispositivo y el puerto de Depuración inalámbrica. Evitá la IP de datos móviles y el puerto de vinculación.</string>
+    <string name="nearby_invalid">Revisá la dirección IPv4 y el puerto.</string>
 </resources>

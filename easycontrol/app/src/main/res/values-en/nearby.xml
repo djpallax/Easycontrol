@@ -4,7 +4,7 @@
     <string name="nearby_empty">Looking for devices on this Wi-Fi network…</string>
     <string name="nearby_pair_hint">On the other Android, open Wireless debugging and choose Pair device with pairing code.</string>
     <string name="nearby_linked">Connect to %1$s</string>
-    <string name="nearby_offline">%1$s · Offline</string>
+    <string name="nearby_offline">%1$s · Offline · Enter IP</string>
     <string name="nearby_forget">Forget this device on Easycontrol?</string>
     <string name="nearby_wireless">Wireless debugging · %1$s</string>
     <string name="nearby_pair">Pair device · %1$s</string>
@@ -19,4 +19,11 @@
     <string name="nearby_pair_failed">Pairing failed. Open a new code and try again.</string>
     <string name="nearby_connect_failed">Could not open a TLS connection. Check Wireless debugging and try again.</string>
     <string name="nearby_peer_changed">The device TLS key changed. Pair it again to confirm its identity.</string>
+    <string name="hotspot_create">Create local network without Internet</string>
+    <string name="hotspot_active">Local network active · Details or stop</string>
+    <string name="hotspot_details">Join this network on the other device, then enable Wireless debugging.\n\nNetwork: %1$s\nPassword: %2$s</string>
+    <string name="hotspot_stop">Stop network</string>
+    <string name="hotspot_failed">Cannot create network. Check permissions and Android hotspot settings.</string>
+    <string name="nearby_manual">Use the private IPv4 address from Wi-Fi settings on the other device and the Wireless debugging port. Avoid the mobile data address and the pairing port.</string>
+    <string name="nearby_invalid">Check the IPv4 address and port.</string>
 </resources>

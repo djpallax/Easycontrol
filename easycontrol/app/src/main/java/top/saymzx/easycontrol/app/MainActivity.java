@@ -118,6 +118,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (nearby != null) nearby.destroy();
         myBroadcastReceiver.unRegister(this);
         AppData.mainActivity = null;
         super.onDestroy();

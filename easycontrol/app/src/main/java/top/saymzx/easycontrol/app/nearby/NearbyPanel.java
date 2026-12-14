@@ -33,6 +33,7 @@ public final class NearbyPanel {
     private final SharedPreferences linked;
     private final LinearLayout rows;
     private List<Endpoint> endpoints = Collections.emptyList();
+    private LocalHotspot hotspot;
     private boolean busy;
     private boolean active;
 
@@ -50,6 +51,12 @@ public final class NearbyPanel {
         rows = new LinearLayout(activity);
         rows.setOrientation(LinearLayout.VERTICAL);
         header.addView(rows);
+        if (Build.VERSION.SDK_INT >= 33) {
+            Button button = new Button(activity);
+            button.setAllCaps(false);
+            header.addView(button);
+            hotspot = new LocalHotspot(activity, button);
+        }
         list.addHeaderView(header, null, false);
         discovery = new NearbyDiscovery(activity, results -> {
             endpoints = results;
@@ -64,6 +71,10 @@ public final class NearbyPanel {
         render();
     }
 
+    public void destroy() {
+        if (Build.VERSION.SDK_INT >= 33 && hotspot != null) hotspot.stop();
+    }
+
     public void stop() {
         active = false;
         discovery.stop();
@@ -75,7 +86,8 @@ public final class NearbyPanel {
         for (String guid : stored.keySet()) {
             Endpoint endpoint = findConnect(guid);
             int label = endpoint == null ? R.string.nearby_offline : R.string.nearby_linked;
-            Button button = row(activity.getString(label, guid), endpoint == null ? null : () -> connect(endpoint, guid));
+            Button button = row(activity.getString(label, guid), endpoint == null
+                    ? () -> manual(guid) : () -> connect(endpoint, guid));
             button.setOnLongClickListener(v -> {
                 new AlertDialog.Builder(activity)
                         .setMessage(R.string.nearby_forget)
@@ -129,6 +141,39 @@ public final class NearbyPanel {
         });
         rows.addView(button);
         return button;
+    }
+
+    private void manual(String guid) {
+        String pin = linked.getString(guid, null);
+        if (Build.VERSION.SDK_INT < 30 || pin == null || pin.startsWith("pending:")) {
+            toast(R.string.nearby_pair_hint);
+            return;
+        }
+        EditText address = new EditText(activity);
+        address.setHint("192.168.1.2:34567");
+        address.setSingleLine();
+        address.setSaveEnabled(false);
+        address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setMessage(R.string.nearby_manual)
+                .setView(address)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.nearby_connect, null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            try {
+                String[] parts = address.getText().toString().trim().split(":", -1);
+                if (parts.length != 2 || !android.util.Patterns.IP_ADDRESS.matcher(parts[0]).matches())
+                    throw new IllegalArgumentException();
+                java.net.InetAddress ip = android.net.InetAddresses.parseNumericAddress(parts[0]);
+                int port = Integer.parseInt(parts[1]);
+                if (port < 1 || port > 65535 || !ip.isSiteLocalAddress()) throw new IllegalArgumentException();
+                dialog.dismiss();
+                if (pin.equals(linked.getString(guid, null)))
+                    launch(new Endpoint(guid, NearbyDiscovery.CONNECT, ip, port), guid, pin);
+            } catch (IllegalArgumentException e) {
+                address.setError(activity.getString(R.string.nearby_invalid));
+            }
+        });
     }
 
     private void selectPeer(Endpoint peer) {
