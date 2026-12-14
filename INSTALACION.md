@@ -55,6 +55,19 @@ Para desarrollo también podés ejecutar `./gradlew :app:assembleDebug` e instal
 
 Easycontrol anuncia su presencia mientras la pantalla principal está visible. La presencia indica que la app está abierta. Android publica los servicios de depuración de forma independiente y conserva la autorización del usuario. Si la red aísla sus clientes o bloquea multicast, la lista puede quedar vacía. Las conexiones manuales del fork siguen disponibles desde **+**, y USB conserva su flujo de autorización.
 
+### Depuración inalámbrica en la pantalla principal
+
+En Android 11 o posterior, el interruptor refleja la configuración **de este equipo**. Para controlar el Samsung desde la Lenovo, activalo en el Samsung. La tablet puede controlar sin activar su propia depuración. Android puede pedir autorización para la red o desactivar la función al cambiar de Wi-Fi. Una autorización previa del dispositivo sigue siendo necesaria.
+
+En una instalación común el botón abre Opciones de desarrollador. Para cambiar el ajuste directamente, el propietario puede conceder por USB un permiso amplio que también permite modificar otros ajustes protegidos. Concedelo solo a un APK de confianza. Reemplazá SERIAL por el identificador obtenido con `adb devices`. La segunda orden revoca el permiso.
+
+```sh
+adb -s SERIAL shell pm grant io.github.djpallax.easycontrol android.permission.WRITE_SECURE_SETTINGS
+adb -s SERIAL shell pm revoke io.github.djpallax.easycontrol android.permission.WRITE_SECURE_SETTINGS
+```
+
+Con la app visible, la presencia local anuncia el modelo y, si Android lo permite, el estado de depuración. La indicación **Depuración apagada** evita intentar puertos antiguos. El estado anunciado solo informa a la interfaz. La identidad se comprueba por TLS. Si el equipo figura encendido pero no responde, revisá el enlace Wi-Fi. En las pruebas, volver a conectar la Lenovo a la red recuperó temporalmente el tráfico entre los equipos.
+
 ### Controlar el S23 desde la Lenovo sin router
 
 1. Completá primero la vinculación y una conexión TLS en una red compartida. Así la Lenovo conserva la huella del S23. En el punto de acceso de esta tablet, Android no entregó los anuncios mDNS necesarios para vincular desde cero.
@@ -86,3 +99,6 @@ Consultá las [atribuciones y fuentes](TERCEROS.md).
 - En ambas redes se reprodujeron 733 Hz, silencio y 1187 Hz en el S23. Un medidor de la mezcla digital de salida de Android en la Lenovo detectó los tonos en orden y el intervalo de silencio. La medición no incluye el altavoz físico ni contenidos protegidos.
 - Una instalación de desarrollo separada en la Lenovo, sin preferencias ni vinculaciones previas, mostró el modelo del S23 mediante el anuncio de Easycontrol en la red compartida. Se conservó el historial de la versión de lanzamiento.
 - El USB se usó para instalar, dirigir las pruebas y medir resultados desde Arch. Quedan por verificar un enlace USB directo entre los dos Android y una sesión completa con ADB tradicional.
+- Con el permiso opcional concedido en ambos dispositivos, se verificó la transición encendida → apagada → encendida en cada equipo y el estado remoto en la lista. Se inició una sesión desde la fila del modelo Samsung después del cambio de puerto.
+- El control flotante convivió con ventanas nativas de tamaño libre en One UI y LineageOS 24. Un toque en la imagen de la Lenovo cambió el color de una vista de prueba del Samsung y la tablet mostró el cambio. No se verificaron todas las configuraciones de pantalla dividida ni DeX.
+- Se midió el tiempo desde el evento táctil de la Lenovo hasta la actualización de su textura con el cambio de color remoto. La mediana inicial fue 108 ms (15 muestras) y con los ajustes de transporte y decodificación fue 99,5 ms (14 cambios detectados en 15 toques). Son tandas cortas sobre una red variable. La medición excluye el tiempo físico del panel y hubo pérdidas de conectividad en otras tandas.
